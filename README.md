@@ -1,8 +1,24 @@
-# Getting Started with your Dynatrace App
+# SLO Catalog
 
-This project was bootstrapped with Dynatrace App Toolkit.
+A Dynatrace app that shows the environment's service-level objectives (Platform SLO API, `/platform/slo/v1`) as tiles, filterable by one or more app IDs. Selecting a tile opens a details sidebar showing the SLI and tags, where you can edit the notes, target percentage and latency target.
 
-It uses React in combination with TypeScript, to provide great developer experience.
+## SLO conventions
+
+The SLO API has no native fields for app ID or latency target, so the catalog reads them from SLO tags:
+
+| Catalog field | Source | Example |
+| --- | --- | --- |
+| App ID | `appid` tag (repeatable; an SLO can belong to several apps) | `appid:checkout` |
+| Target percentage | `target` of the SLO's first criterion | `99.5` |
+| Window | `timeframeFrom`/`timeframeTo` of the first criterion | `now-28d` → "28 days" |
+| Latency target (ms) | `latency_ms` tag (`300`, `300ms`) | `latency_ms:300` |
+| Notes (editable) | SLO description; blank notes remove it | |
+
+The tag keys are defined in `ui/app/slo/model.ts` (`APP_ID_TAG_KEY`, `LATENCY_TAG_KEY`). Targets and notes are edited separately. Each save changes only its own fields (criterion 1's target and the `latency_ms` tag, or the description) and leaves everything else on the SLO unchanged. Updates use optimistic locking, so a concurrent change surfaces as a conflict and doesn't silently overwrite it.
+
+Filters are kept in the URL (`?appid=checkout&appid=payments`), so a filtered view can be shared as a link.
+
+Required scopes: `slo:slos:read`, plus `slo:slos:write` for editing.
 
 ## Available Scripts
 
@@ -17,6 +33,10 @@ Edit a component file in `ui` and save it. The changes are applied through hot m
 ### `npm run build`
 
 Builds the app for production to the `dist` folder. It bundles your app with Vite in production mode, using code splitting to optimize the build for the best performance.
+
+### `npm test`
+
+Runs the Vitest suite (unit tests for the SLO model and API layer, and component tests for the tiles, details sidebar and catalog page). Use `npm run test:watch` while developing.
 
 ### `npm run deploy`
 

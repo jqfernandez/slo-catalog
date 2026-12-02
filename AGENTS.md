@@ -133,6 +133,7 @@ npm run start            # Start the Vite dev server with hot module replacement
 npm run build            # Compile and bundle the app into dist/ using the Vite toolchain with code splitting
 npm run deploy           # Build (Vite, code splitting) and deploy to the environment in app.config.json
 npm run lint             # Run ESLint across the entire project
+npm test                 # Run the Vitest suite (jsdom + Testing Library)
 npm run create:function  # Scaffold a new backend function (Dynatrace JS runtime)
 npm run create:action    # Scaffold a new Action (extends Dynatrace platform actions)
 npm run update           # Update dt-app and SDK dependencies to latest compatible versions
@@ -154,12 +155,18 @@ ui/
   main.tsx                   # React app entry point (ReactDOM.createRoot)
   tsconfig.json              # TypeScript config for UI code
   app/
-    App.tsx                  # Root component: router setup and route definitions
+    App.tsx                  # Root component: route definitions
     components/
-      Header.tsx             # Top nav bar: app title and navigation links
+      Header.tsx             # Top nav bar
+      SloTile.tsx            # One SLO tile in the catalog grid
+      SloDetails.tsx         # Details sidebar body (notes, SLI, target editor)
     pages/
-      Home.tsx               # "/" route — landing page
-      Data.tsx               # "/data" route — DQL query example
+      Catalog.tsx            # "/" route — filters, tile grid, details panel
+    slo/
+      model.ts               # Tag conventions, mapping, filtering, validation, edit → SloConfig
+      sloApi.ts              # SLO client calls (paging, optimistic-locking update)
+      useSloCatalog.ts       # React hook: load/reload/save SLOs
+  test/                      # Vitest setup, fixtures and render helper
   assets/                    # Static images and SVGs bundled with the app
 ```
 

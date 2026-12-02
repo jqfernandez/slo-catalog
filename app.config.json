@@ -2,13 +2,13 @@
   "$schema": "./.dt-app/app.config.schema.json",
   "environmentUrl": "https://wkf10640.apps.dynatrace.com/",
   "app": {
-    "name": "slo-catalog",
-    "version": "0.0.0",
-    "description": "A starting project with routing, fetching data, and charting",
+    "name": "SLO Catalog",
+    "version": "0.1.0",
+    "description": "Browse, filter and tune service-level objectives by app ID",
     "id": "my.slo.catalog",
     "scopes": [
-      { "name": "storage:logs:read", "comment": "default template" },
-      { "name": "storage:buckets:read", "comment": "default template" }
+      { "name": "slo:slos:read", "comment": "List and view SLOs in the catalog" },
+      { "name": "slo:slos:write", "comment": "Edit SLO target percentage and latency target" }
     ]
   }
 }

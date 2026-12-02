@@ -48,6 +48,7 @@ export default defineConfig([
       "**/*.action.*",
       "**/*.widget.*",
       "**/*.test.ts",
+      "**/*.test.tsx",
       "**/test-utils.ts",
     ],
     languageOptions: {
