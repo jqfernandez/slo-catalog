@@ -1,0 +1,105 @@
+# SLO Catalog CI/CD: build (minified) → test → deploy to Artifactory.
+#
+# Required CI/CD variables (Settings → CI/CD → Variables):
+#   ARTIFACTORY_URL    Base URL, e.g. https://artifactory.example.com/artifactory
+#   ARTIFACTORY_REPO   Target repository key (generic repo), e.g. dynatrace-apps-local
+#   ARTIFACTORY_TOKEN  Access token with deploy permission (mark Masked + Protected)
+
+workflow:
+  rules:
+    # Run for merge requests, and for branch pushes that have no open MR
+    # (avoids duplicate branch + MR pipelines), and for tags.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+stages:
+  - build
+  - test
+  - deploy
+
+default:
+  # dt-app officially supports Node.js 24.
+  image: node:24
+  interruptible: true
+
+variables:
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
+  npm_config_fund: "false"
+  npm_config_audit: "false"
+
+.npm_install:
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  before_script:
+    - npm ci --prefer-offline
+
+build:
+  stage: build
+  extends: .npm_install
+  script:
+    # dt-app build --optimize produces a minified production bundle in dist/
+    # (type-checks as part of the build).
+    - npm run build -- --non-interactive
+  artifacts:
+    name: "slo-catalog-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - dist/
+    expire_in: 1 week
+
+test:
+  stage: test
+  extends: .npm_install
+  dependencies: [] # tests run from source; the build output isn't needed
+  script:
+    - npm run lint
+    - npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
+  artifacts:
+    when: always
+    reports:
+      junit: reports/junit.xml
+    expire_in: 1 week
+
+deploy:
+  stage: deploy
+  needs:
+    - job: build
+      artifacts: true
+    - job: test
+      artifacts: false
+  interruptible: false
+  resource_group: artifactory
+  rules:
+    # Publish only from the default branch and from tags.
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+  environment:
+    name: artifactory
+  script:
+    - |
+      set -euo pipefail
+      for var in ARTIFACTORY_URL ARTIFACTORY_REPO ARTIFACTORY_TOKEN; do
+        if [ -z "${!var:-}" ]; then echo "Missing CI/CD variable: $var" >&2; exit 1; fi
+      done
+
+      APP_VERSION=$(node -p "require('./app.config.json').app.version")
+      ARCHIVE="slo-catalog-${APP_VERSION}-${CI_COMMIT_SHORT_SHA}.tar.gz"
+      tar -czf "$ARCHIVE" dist app.config.json
+
+      TARGET="${ARTIFACTORY_URL%/}/${ARTIFACTORY_REPO}/slo-catalog/${APP_VERSION}/${ARCHIVE}"
+      echo "Uploading $ARCHIVE → $TARGET"
+      curl --fail-with-body --silent --show-error \
+        --header "Authorization: Bearer ${ARTIFACTORY_TOKEN}" \
+        --header "X-Checksum-Sha256: $(sha256sum "$ARCHIVE" | cut -d' ' -f1)" \
+        --header "X-Checksum-Sha1: $(sha1sum "$ARCHIVE" | cut -d' ' -f1)" \
+        --header "X-Checksum-Md5: $(md5sum "$ARCHIVE" | cut -d' ' -f1)" \
+        --upload-file "$ARCHIVE" \
+        "${TARGET};git.commit=${CI_COMMIT_SHA};git.ref=${CI_COMMIT_REF_NAME};gitlab.pipeline=${CI_PIPELINE_ID}"
+      echo
+      echo "Deployed $ARCHIVE"
