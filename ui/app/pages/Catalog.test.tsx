@@ -2,23 +2,25 @@ import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  serviceLevelObjectivesClient,
-  type Slo,
+import type {
+  ServiceLevelObjectivesClient,
+  Slo,
 } from "@dynatrace-sdk/client-service-level-objectives";
 import { makeSlo } from "../../test/fixtures";
 import { renderWithProviders } from "../../test/render";
 import { Catalog } from "./Catalog";
 
-vi.mock("@dynatrace-sdk/client-service-level-objectives", () => ({
-  serviceLevelObjectivesClient: {
-    getSlos: vi.fn(),
-    getSloById: vi.fn(),
-    updateSlo: vi.fn(),
-  },
+// Standalone mock functions (not class methods), so passing them to expect()
+// doesn't trip @typescript-eslint/unbound-method.
+const client = vi.hoisted(() => ({
+  getSlos: vi.fn<ServiceLevelObjectivesClient["getSlos"]>(),
+  getSloById: vi.fn<ServiceLevelObjectivesClient["getSloById"]>(),
+  updateSlo: vi.fn<ServiceLevelObjectivesClient["updateSlo"]>(),
 }));
 
-const client = vi.mocked(serviceLevelObjectivesClient);
+vi.mock("@dynatrace-sdk/client-service-level-objectives", () => ({
+  serviceLevelObjectivesClient: client,
+}));
 
 const checkout = makeSlo({
   id: "checkout-avail",

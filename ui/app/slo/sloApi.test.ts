@@ -1,17 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { serviceLevelObjectivesClient } from "@dynatrace-sdk/client-service-level-objectives";
+import type { ServiceLevelObjectivesClient } from "@dynatrace-sdk/client-service-level-objectives";
 import { makeSlo } from "../../test/fixtures";
 import { describeSaveError, fetchAllSlos, saveSloEdits } from "./sloApi";
 
-vi.mock("@dynatrace-sdk/client-service-level-objectives", () => ({
-  serviceLevelObjectivesClient: {
-    getSlos: vi.fn(),
-    getSloById: vi.fn(),
-    updateSlo: vi.fn(),
-  },
+// Standalone mock functions (not class methods), so passing them to expect()
+// doesn't trip @typescript-eslint/unbound-method.
+const client = vi.hoisted(() => ({
+  getSlos: vi.fn<ServiceLevelObjectivesClient["getSlos"]>(),
+  getSloById: vi.fn<ServiceLevelObjectivesClient["getSloById"]>(),
+  updateSlo: vi.fn<ServiceLevelObjectivesClient["updateSlo"]>(),
 }));
 
-const client = vi.mocked(serviceLevelObjectivesClient);
+vi.mock("@dynatrace-sdk/client-service-level-objectives", () => ({
+  serviceLevelObjectivesClient: client,
+}));
 
 function namedError(name: string, message = name): Error {
   const error = new Error(message);
