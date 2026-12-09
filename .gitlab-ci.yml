@@ -1,9 +1,21 @@
-# SLO Catalog CI/CD: build (minified) → test → deploy to Artifactory.
+# SLO Catalog CI/CD: build (minified) → test → deploy to Artifactory and Dynatrace.
+#
+# Dynatrace deploys:
+#   main/master branch → non-prod environment, version <app.config version>-dev.<pipeline IID>
+#   tag vX.Y.Z (or X.Y.Z) → prod environment, version X.Y.Z
 #
 # Required CI/CD variables (Settings → CI/CD → Variables):
 #   ARTIFACTORY_URL    Base URL, e.g. https://artifactory.example.com/artifactory
 #   ARTIFACTORY_REPO   Target repository key (generic repo), e.g. dynatrace-apps-local
 #   ARTIFACTORY_TOKEN  Access token with deploy permission (mark Masked + Protected)
+#
+# Per Dynatrace environment, set each of these TWICE, once with environment scope
+# "dynatrace-nonprod" and once with "dynatrace-prod" (mark secrets Masked + Protected):
+#   DT_ENVIRONMENT_URL          e.g. https://abc12345.apps.dynatrace.com
+#   DT_APP_OAUTH_CLIENT_ID      OAuth client with app-engine:apps:install and app-engine:apps:run
+#   DT_APP_OAUTH_CLIENT_SECRET
+# Protect your release tags (Settings → Repository → Protected tags, e.g. "v*") so
+# protected prod variables are available to tag pipelines.
 
 workflow:
   rules:
@@ -103,3 +115,65 @@ deploy:
         "${TARGET};git.commit=${CI_COMMIT_SHA};git.ref=${CI_COMMIT_REF_NAME};gitlab.pipeline=${CI_PIPELINE_ID}"
       echo
       echo "Deployed $ARCHIVE"
+
+# ---- Dynatrace deployments ---------------------------------------------------
+# Rebuilds with the target version stamped into app.config.json (dt-app reads it
+# at build time), then deploys with dt-app using OAuth client credentials. The
+# environment's scoped variables supply the URL and credentials.
+.dynatrace_deploy:
+  stage: deploy
+  extends: .npm_install
+  needs:
+    - job: build
+      artifacts: false
+    - job: test
+      artifacts: false
+  interruptible: false
+  variables:
+    DT_APP_DISABLE_TELEMETRY: "true"
+    DT_APP_DEACTIVATE_SPINNER: "true"
+  script:
+    - |
+      set -euo pipefail
+      for var in DT_ENVIRONMENT_URL DT_APP_OAUTH_CLIENT_ID DT_APP_OAUTH_CLIENT_SECRET APP_DEPLOY_VERSION; do
+        if [ -z "${!var:-}" ]; then echo "Missing CI/CD variable for ${CI_ENVIRONMENT_NAME}: $var" >&2; exit 1; fi
+      done
+      if ! printf '%s' "$APP_DEPLOY_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+        echo "Not a valid semver app version: $APP_DEPLOY_VERSION" >&2; exit 1
+      fi
+
+      # Stamp the version for this deploy (workspace copy only; nothing is committed).
+      node -e '
+        const fs = require("fs");
+        const cfg = JSON.parse(fs.readFileSync("app.config.json", "utf8"));
+        cfg.app.version = process.env.APP_DEPLOY_VERSION;
+        fs.writeFileSync("app.config.json", JSON.stringify(cfg, null, 2) + "\n");'
+
+      echo "Deploying $(node -p "require('./app.config.json').app.id") ${APP_DEPLOY_VERSION} to ${CI_ENVIRONMENT_NAME} (${DT_ENVIRONMENT_URL})"
+      npm run deploy -- --non-interactive --no-color --environment-url "$DT_ENVIRONMENT_URL"
+
+deploy:dynatrace:nonprod:
+  extends: .dynatrace_deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH =~ /^(main|master)$/
+  resource_group: dynatrace-nonprod
+  environment:
+    name: dynatrace-nonprod
+    deployment_tier: staging
+  before_script:
+    - npm ci --prefer-offline
+    # Unique, increasing prerelease per pipeline, e.g. 0.1.0-dev.42 (dot-separated so it sorts numerically).
+    - export APP_DEPLOY_VERSION="$(node -p "require('./app.config.json').app.version.split('-')[0]")-dev.${CI_PIPELINE_IID}"
+
+deploy:dynatrace:prod:
+  extends: .dynatrace_deploy
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v?[0-9]+\.[0-9]+\.[0-9]+$/
+  resource_group: dynatrace-prod
+  environment:
+    name: dynatrace-prod
+    deployment_tier: production
+  before_script:
+    - npm ci --prefer-offline
+    # Tag v1.2.0 → app version 1.2.0
+    - export APP_DEPLOY_VERSION="${CI_COMMIT_TAG#v}"

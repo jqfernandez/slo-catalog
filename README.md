@@ -66,6 +66,35 @@ Outputs the CLI and environment information.
 
 Outputs help for the Dynatrace App Toolkit.
 
+## CI/CD (GitLab)
+
+`.gitlab-ci.yml` runs **build → test → deploy**:
+
+| Pipeline | Deploy jobs |
+|---|---|
+| Push to `main` or `master` | Artifactory upload (default branch) + Dynatrace **non-prod** |
+| Tag `vX.Y.Z` or `X.Y.Z` | Artifactory upload + Dynatrace **prod** |
+| Other branches, merge requests, pre-release tags (`v1.2.0-rc.1`) | none (build and test only) |
+
+**App versions.** Dynatrace needs a higher app version for each redeploy, so CI sets it:
+
+- Non-prod: `<app.config.json version>-dev.<pipeline number>`, e.g. `0.1.0-dev.42`.
+- Prod: the tag without the `v`, e.g. tag `v1.2.0` deploys `1.2.0`.
+
+After a release, bump `app.version` in `app.config.json` (e.g. to `0.2.0`) so later non-prod builds
+sort above the released version.
+
+**Setup in GitLab:**
+
+1. Create two OAuth clients in Dynatrace (one per environment) with at least
+   `app-engine:apps:install` and `app-engine:apps:run`.
+2. Under **Settings → CI/CD → Variables**, add each of these twice, scoped to the environments
+   `dynatrace-nonprod` and `dynatrace-prod` (mark the secrets *Masked* and *Protected*):
+   `DT_ENVIRONMENT_URL`, `DT_APP_OAUTH_CLIENT_ID`, `DT_APP_OAUTH_CLIENT_SECRET`.
+3. Under **Settings → Repository → Protected tags**, protect your release tags (e.g. `v*`) so tag
+   pipelines can read protected variables.
+4. Artifactory: `ARTIFACTORY_URL`, `ARTIFACTORY_REPO`, `ARTIFACTORY_TOKEN` (unchanged).
+
 ## Learn more
 
 You can find more information on how to use all the features of the new Dynatrace Platform in [Dynatrace Developer](https://dt-url.net/developers).
