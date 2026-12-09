@@ -24,6 +24,21 @@ Required scopes: `slo:slos:read`, plus `slo:slos:write` for editing.
 
 In the project directory, you can run:
 
+## Environments
+
+`app.config.ts` holds both Dynatrace environment URLs and picks one with the `DT_ENV` environment
+variable: `nonprod` (default) or `prod`. Replace the prod placeholder URL there before deploying to prod.
+
+| Command | Environment |
+|---|---|
+| `npm run start`, `npm run deploy`, `npm run deploy:nonprod` | non-prod |
+| `npm run start:prod`, `npm run deploy:prod` | prod |
+
+Any other `dt-app` command follows `DT_ENV` too, e.g. `DT_ENV=prod npm run uninstall`.
+
+The app version comes from `version` in `package.json` (CI overrides it per deploy with
+`APP_DEPLOY_VERSION`).
+
 ### `npm run start`
 
 Runs the app in the development mode using the Vite dev server. A new browser window with your running app will be automatically opened.
@@ -40,7 +55,7 @@ Runs the Vitest suite (unit tests for the SLO model and API layer, and component
 
 ### `npm run deploy`
 
-Builds the app (with Vite and code splitting) and deploys it to the specified environment in `app.config.json`.
+Builds the app (with Vite and code splitting) and deploys it to the non-prod environment. Use `npm run deploy:prod` for prod.
 
 ### `npm run create:function`
 
@@ -52,7 +67,7 @@ Generates a new custom workflow action for your app in the `actions` folder.
 
 ### `npm run uninstall`
 
-Uninstalls the app from the specified environment in `app.config.json`.
+Uninstalls the app from the environment selected by `DT_ENV` (non-prod by default).
 
 ### `npm run update`
 
@@ -78,10 +93,10 @@ Outputs help for the Dynatrace App Toolkit.
 
 **App versions.** Dynatrace needs a higher app version for each redeploy, so CI sets it:
 
-- Non-prod: `<app.config.json version>-dev.<pipeline number>`, e.g. `0.1.0-dev.42`.
+- Non-prod: `<package.json version>-dev.<pipeline number>`, e.g. `0.1.0-dev.42`.
 - Prod: the tag without the `v`, e.g. tag `v1.2.0` deploys `1.2.0`.
 
-After a release, bump `app.version` in `app.config.json` (e.g. to `0.2.0`) so later non-prod builds
+After a release, bump `version` in `package.json` (e.g. to `0.2.0`) so later non-prod builds
 sort above the released version.
 
 **Setup in GitLab:**
@@ -90,7 +105,8 @@ sort above the released version.
    `app-engine:apps:install` and `app-engine:apps:run`.
 2. Under **Settings → CI/CD → Variables**, add each of these twice, scoped to the environments
    `dynatrace-nonprod` and `dynatrace-prod` (mark the secrets *Masked* and *Protected*):
-   `DT_ENVIRONMENT_URL`, `DT_APP_OAUTH_CLIENT_ID`, `DT_APP_OAUTH_CLIENT_SECRET`.
+   `DT_APP_OAUTH_CLIENT_ID`, `DT_APP_OAUTH_CLIENT_SECRET`. The environment URLs come from
+   `app.config.ts` (each job sets `DT_ENV`).
 3. Under **Settings → Repository → Protected tags**, protect your release tags (e.g. `v*`) so tag
    pipelines can read protected variables.
 4. Artifactory: `ARTIFACTORY_URL`, `ARTIFACTORY_REPO`, `ARTIFACTORY_TOKEN` (unchanged).

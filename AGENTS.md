@@ -131,7 +131,7 @@ Dynatrace provides TypeScript client SDKs to interact with platform services. Ea
 ```bash
 npm run start            # Start the Vite dev server with hot module replacement (opens browser automatically)
 npm run build            # Compile and bundle the app into dist/ using the Vite toolchain with code splitting
-npm run deploy           # Build (Vite, code splitting) and deploy to the environment in app.config.json
+npm run deploy           # Build (Vite, code splitting) and deploy to non-prod (deploy:prod for prod)
 npm run lint             # Run ESLint across the entire project
 npm test                 # Run the Vitest suite (jsdom + Testing Library)
 npm run create:function  # Scaffold a new backend function (Dynatrace JS runtime)
@@ -141,14 +141,14 @@ npm run update           # Update dt-app and SDK dependencies to latest compatib
 
 ### Configuration
 
-- **App Metadata**: `app.config.json` defines app name, ID, version, and required scopes
-- **Environment URL**: Set `environmentUrl` in `app.config.json` to target Dynatrace environment
-- **Scopes**: Add required permissions to `app.config.json` `scopes` array (e.g., `storage:logs:read`, `document:documents:read`, `document:documents:write`, `state:app-states:read`, `state:app-states:write`)
+- **App Metadata**: `app.config.ts` defines app name, ID and required scopes; the version comes from `package.json` (`APP_DEPLOY_VERSION` overrides it in CI)
+- **Environment URL**: `app.config.ts` holds the `nonprod` and `prod` URLs; `DT_ENV=nonprod|prod` selects one (default `nonprod`)
+- **Scopes**: Add required permissions to the `scopes` array in `app.config.ts` (e.g., `storage:logs:read`, `document:documents:read`, `document:documents:write`, `state:app-states:read`, `state:app-states:write`)
 
 ## Source Structure
 
 ```text
-app.config.json              # App metadata: name, ID, version, environmentUrl, scopes
+app.config.ts                # App metadata: name, ID, scopes, nonprod/prod environmentUrl (DT_ENV)
 package.json                 # npm scripts and dependencies
 eslint.config.mjs            # ESLint flat config (security + Strato import rules)
 ui/

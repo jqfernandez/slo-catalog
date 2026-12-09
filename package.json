@@ -1,14 +1,17 @@
 {
   "name": "slo-catalog",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Browse, filter and tune service-level objectives by app ID",
   "scripts": {
     "build": "dt-app build --optimize --enable-code-splitting",
     "start": "dt-app dev --hmr",
+    "start:prod": "DT_ENV=prod dt-app dev --hmr",
     "create:function": "dt-app function create",
     "create:action": "dt-app action create",
     "uninstall": "dt-app uninstall",
     "deploy": "dt-app deploy --optimize --enable-code-splitting",
+    "deploy:nonprod": "DT_ENV=nonprod dt-app deploy --optimize --enable-code-splitting",
+    "deploy:prod": "DT_ENV=prod dt-app deploy --optimize --enable-code-splitting",
     "update": "dt-app update",
     "info": "dt-app info",
     "help": "dt-app help",
