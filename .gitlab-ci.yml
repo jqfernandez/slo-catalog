@@ -1,7 +1,7 @@
 # SLO Catalog CI/CD: build (minified) → test → deploy to Artifactory and Dynatrace.
 #
 # Deploys:
-#   any branch (incl. feature branches and their MRs) → Dynatrace non-prod,
+#   feature/* branches (and their MRs) and main/master → Dynatrace non-prod,
 #     version <package.json version>-dev.<pipeline IID>
 #   default branch → also Artifactory
 #   tag vX.Y.Z (or X.Y.Z) → Dynatrace prod, version X.Y.Z
@@ -16,7 +16,7 @@
 # "dynatrace-nonprod" and once with "dynatrace-prod" (mark secrets Masked):
 #   DT_APP_OAUTH_CLIENT_ID      OAuth client with app-engine:apps:install and app-engine:apps:run
 #   DT_APP_OAUTH_CLIENT_SECRET
-# Mark the prod ones Protected too. Leave the non-prod ones UNprotected: feature
+# Mark the prod ones Protected too. Leave the non-prod ones UNprotected: feature/*
 # branches are not protected, and protected variables are hidden from them.
 # Protect your release tags (Settings → Repository → Protected tags, e.g. "v*") so
 # protected prod variables are available to tag pipelines.
@@ -151,10 +151,12 @@ deploy:
 deploy:dynatrace:nonprod:
   extends: .dynatrace_deploy
   rules:
-    # Every branch pipeline, plus MR pipelines (a branch with an open MR only
-    # gets an MR pipeline; see workflow rules). MRs from forks are skipped.
-    - if: $CI_COMMIT_BRANCH
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_MERGE_REQUEST_PROJECT_ID
+    # main/master and feature/* branch pipelines, plus MR pipelines from feature/*
+    # branches (a branch with an open MR only gets an MR pipeline; see workflow
+    # rules). MRs from forks are skipped.
+    - if: $CI_COMMIT_BRANCH =~ /^(main|master)$/
+    - if: $CI_COMMIT_BRANCH =~ /^feature\//
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^feature\// && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_MERGE_REQUEST_PROJECT_ID
   resource_group: dynatrace-nonprod
   variables:
     DT_ENV: nonprod

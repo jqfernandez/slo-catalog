@@ -88,11 +88,12 @@ Outputs help for the Dynatrace App Toolkit.
 | Pipeline | Deploy jobs |
 |---|---|
 | Push to the default branch | Dynatrace **non-prod** + Artifactory upload |
-| Push to any other branch, or a merge request from this project | Dynatrace **non-prod** |
+| Push to a `feature/*` branch (or to `main`/`master` when it isn't the default branch) | Dynatrace **non-prod** |
+| Merge request from a `feature/*` branch in this project | Dynatrace **non-prod** |
 | Tag `vX.Y.Z` or `X.Y.Z` | Dynatrace **prod** |
-| Merge requests from forks, pre-release tags (`v1.2.0-rc.1`) | none (build and test only) |
+| Other branches (`fix/*`, `ci/*`, …), their merge requests, fork merge requests, pre-release tags (`v1.2.0-rc.1`) | none (build and test only) |
 
-Every branch deploys to the same non-prod app (`my.slo.catalog`), so non-prod shows whichever
+All of these deploy to the same non-prod app (`my.slo.catalog`), so non-prod shows whichever
 branch deployed last.
 
 **App versions.** Dynatrace needs a higher app version for each redeploy, so CI sets it:
@@ -110,7 +111,7 @@ sort above the released version.
 2. Under **Settings → CI/CD → Variables**, add each of these twice, scoped to the environments
    `dynatrace-nonprod` and `dynatrace-prod`: `DT_APP_OAUTH_CLIENT_ID`,
    `DT_APP_OAUTH_CLIENT_SECRET`. Mark them all *Masked*; mark only the prod ones *Protected*.
-   Feature branches aren't protected, so protected non-prod variables would be hidden from them.
+   `feature/*` branches aren't protected, so protected non-prod variables would be hidden from them.
    The environment URLs come from `app.config.ts` (each job sets `DT_ENV`).
 3. Under **Settings → Repository → Protected tags**, protect your release tags (e.g. `v*`) so tag
    pipelines can read protected variables.
