@@ -87,9 +87,13 @@ Outputs help for the Dynatrace App Toolkit.
 
 | Pipeline | Deploy jobs |
 |---|---|
-| Push to `main` or `master` | Artifactory upload (default branch) + Dynatrace **non-prod** |
-| Tag `vX.Y.Z` or `X.Y.Z` | Artifactory upload + Dynatrace **prod** |
-| Other branches, merge requests, pre-release tags (`v1.2.0-rc.1`) | none (build and test only) |
+| Push to the default branch | Dynatrace **non-prod** + Artifactory upload |
+| Push to any other branch, or a merge request from this project | Dynatrace **non-prod** |
+| Tag `vX.Y.Z` or `X.Y.Z` | Dynatrace **prod** |
+| Merge requests from forks, pre-release tags (`v1.2.0-rc.1`) | none (build and test only) |
+
+Every branch deploys to the same non-prod app (`my.slo.catalog`), so non-prod shows whichever
+branch deployed last.
 
 **App versions.** Dynatrace needs a higher app version for each redeploy, so CI sets it:
 
@@ -104,9 +108,10 @@ sort above the released version.
 1. Create two OAuth clients in Dynatrace (one per environment) with at least
    `app-engine:apps:install` and `app-engine:apps:run`.
 2. Under **Settings → CI/CD → Variables**, add each of these twice, scoped to the environments
-   `dynatrace-nonprod` and `dynatrace-prod` (mark the secrets *Masked* and *Protected*):
-   `DT_APP_OAUTH_CLIENT_ID`, `DT_APP_OAUTH_CLIENT_SECRET`. The environment URLs come from
-   `app.config.ts` (each job sets `DT_ENV`).
+   `dynatrace-nonprod` and `dynatrace-prod`: `DT_APP_OAUTH_CLIENT_ID`,
+   `DT_APP_OAUTH_CLIENT_SECRET`. Mark them all *Masked*; mark only the prod ones *Protected*.
+   Feature branches aren't protected, so protected non-prod variables would be hidden from them.
+   The environment URLs come from `app.config.ts` (each job sets `DT_ENV`).
 3. Under **Settings → Repository → Protected tags**, protect your release tags (e.g. `v*`) so tag
    pipelines can read protected variables.
 4. Artifactory: `ARTIFACTORY_URL`, `ARTIFACTORY_REPO`, `ARTIFACTORY_TOKEN` (unchanged).

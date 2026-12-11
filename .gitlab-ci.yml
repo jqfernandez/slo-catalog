@@ -1,8 +1,10 @@
 # SLO Catalog CI/CD: build (minified) → test → deploy to Artifactory and Dynatrace.
 #
-# Dynatrace deploys:
-#   main/master branch → non-prod environment, version <package.json version>-dev.<pipeline IID>
-#   tag vX.Y.Z (or X.Y.Z) → prod environment, version X.Y.Z
+# Deploys:
+#   any branch (incl. feature branches and their MRs) → Dynatrace non-prod,
+#     version <package.json version>-dev.<pipeline IID>
+#   default branch → also Artifactory
+#   tag vX.Y.Z (or X.Y.Z) → Dynatrace prod, version X.Y.Z
 # The environment URLs live in app.config.ts; each job selects one with DT_ENV.
 #
 # Required CI/CD variables (Settings → CI/CD → Variables):
@@ -11,9 +13,11 @@
 #   ARTIFACTORY_TOKEN  Access token with deploy permission (mark Masked + Protected)
 #
 # Per Dynatrace environment, set each of these TWICE, once with environment scope
-# "dynatrace-nonprod" and once with "dynatrace-prod" (mark secrets Masked + Protected):
+# "dynatrace-nonprod" and once with "dynatrace-prod" (mark secrets Masked):
 #   DT_APP_OAUTH_CLIENT_ID      OAuth client with app-engine:apps:install and app-engine:apps:run
 #   DT_APP_OAUTH_CLIENT_SECRET
+# Mark the prod ones Protected too. Leave the non-prod ones UNprotected: feature
+# branches are not protected, and protected variables are hidden from them.
 # Protect your release tags (Settings → Repository → Protected tags, e.g. "v*") so
 # protected prod variables are available to tag pipelines.
 
@@ -88,9 +92,8 @@ deploy:
   interruptible: false
   resource_group: artifactory
   rules:
-    # Publish only from the default branch and from tags.
+    # Publish only from the default branch.
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_COMMIT_TAG
   environment:
     name: artifactory
   script:
@@ -148,7 +151,10 @@ deploy:
 deploy:dynatrace:nonprod:
   extends: .dynatrace_deploy
   rules:
-    - if: $CI_COMMIT_BRANCH =~ /^(main|master)$/
+    # Every branch pipeline, plus MR pipelines (a branch with an open MR only
+    # gets an MR pipeline; see workflow rules). MRs from forks are skipped.
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_MERGE_REQUEST_PROJECT_ID
   resource_group: dynatrace-nonprod
   variables:
     DT_ENV: nonprod
